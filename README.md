@@ -1,5 +1,14 @@
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 
+# Kenku FM + Adblock
+
+Fork of [Kenku FM](https://github.com/owlbear-rodeo/kenku-fm) (v1.5.5) with a built-in AdGuard/uBlock adblocker, YouTube player ad blocking, and a toggle/counter shield in the URL bar and Settings.
+
+- **Windows build:** [Releases](https://github.com/Goukihh/kenku-fm-Adblock/releases)
+- **Build from source (Windows/Linux/macOS):** `npm install --legacy-peer-deps && npm run make`
+
+---
+
 # Kenku FM
 
 Kenku FM is a desktop application for Windows, MacOS and Linux designed to be the easiest way to share music in a Discord voice call.
