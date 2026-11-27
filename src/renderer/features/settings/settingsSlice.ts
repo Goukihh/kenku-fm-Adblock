@@ -13,6 +13,7 @@ export interface SettingsState {
   multipleInputsEnabled: boolean;
   multipleOutputsEnabled: boolean;
   streamingMode: StreamingMode;
+  adblockEnabled: boolean;
 }
 
 const initialState: SettingsState = {
@@ -25,6 +26,7 @@ const initialState: SettingsState = {
   multipleInputsEnabled: false,
   multipleOutputsEnabled: false,
   streamingMode: "performance",
+  adblockEnabled: true,
 };
 
 export const connectionSlice = createSlice({
@@ -58,6 +60,9 @@ export const connectionSlice = createSlice({
     setStreamingMode: (state, action: PayloadAction<StreamingMode>) => {
       state.streamingMode = action.payload;
     },
+    setAdblockEnabled: (state, action: PayloadAction<boolean>) => {
+      state.adblockEnabled = action.payload;
+    },
   },
 });
 
@@ -71,6 +76,7 @@ export const {
   setMultipleInputsEnabled,
   setMultipleOutputsEnabled,
   setStreamingMode,
+  setAdblockEnabled,
 } = connectionSlice.actions;
 
 export default connectionSlice.reducer;

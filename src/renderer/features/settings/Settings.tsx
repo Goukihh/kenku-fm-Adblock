@@ -34,6 +34,7 @@ import {
   setRemotePort,
   setURLBarEnabled,
   setStreamingMode,
+  setAdblockEnabled,
   StreamingMode,
 } from "./settingsSlice";
 import { showWindowControls } from "../../common/showWindowControls";
@@ -271,6 +272,14 @@ export function Settings({ open, onClose }: SettingsProps) {
     dispatch(setMultipleOutputsEnabled(!settings.multipleOutputsEnabled));
   }
 
+  useEffect(() => {
+    window.kenku.setAdblockEnabled(settings.adblockEnabled);
+  }, [settings.adblockEnabled]);
+
+  function handleAdblockToggle() {
+    dispatch(setAdblockEnabled(!settings.adblockEnabled));
+  }
+
   const [clearingCache, setClearingCache] = useState(false);
   async function handleCacheClear() {
     setClearingCache(true);
@@ -290,6 +299,18 @@ export function Settings({ open, onClose }: SettingsProps) {
           }
           sx={{ marginLeft: "-8px" }}
           label={<Typography variant="caption">Show Tab URL Bar</Typography>}
+        />
+      </FormGroup>
+      <FormGroup>
+        <FormControlLabel
+          control={
+            <Switch
+              checked={settings.adblockEnabled}
+              onChange={handleAdblockToggle}
+            />
+          }
+          sx={{ marginLeft: "-8px" }}
+          label={<Typography variant="caption">Adblocker</Typography>}
         />
       </FormGroup>
       <FormGroup>

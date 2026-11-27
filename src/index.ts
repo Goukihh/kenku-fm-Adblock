@@ -11,6 +11,13 @@ import {
 import "./menu";
 import icon from "./assets/icon.png";
 import { getMalformedUserAgent, getUserAgent } from "./main/userAgent";
+import {
+  getAdblockStats,
+  initAdblocker,
+  recordBlockedAd,
+  setAdblockerEnabled,
+  setAdblockerWindow,
+} from "./main/adblocker";
 import { SessionManager } from "./main/managers/SessionManager";
 import { runAutoUpdate } from "./autoUpdate";
 import { getSavedBounds, saveWindowBounds } from "./bounds";
@@ -124,6 +131,8 @@ if (!hasSingleInstanceLock) {
     window = createWindow();
 
     spoofUserAgent();
+    setAdblockerWindow(window);
+    void initAdblocker(true);
 
     if (hasWidevineError) {
       window.once("ready-to-show", () => {
@@ -175,5 +184,17 @@ if (!hasSingleInstanceLock) {
     await session.defaultSession.clearStorageData({
       storages: ["cookies", "shadercache", "cachestorage"],
     });
+  });
+
+  ipcMain.handle("ADBLOCK_SET_ENABLED", (_, enabled: boolean) => {
+    setAdblockerEnabled(enabled);
+  });
+
+  ipcMain.handle("ADBLOCK_GET_STATS", () => {
+    return getAdblockStats();
+  });
+
+  ipcMain.on("ADBLOCK_RECORD_BLOCKED", (_, amount?: number) => {
+    recordBlockedAd(typeof amount === "number" ? amount : 1);
   });
 }

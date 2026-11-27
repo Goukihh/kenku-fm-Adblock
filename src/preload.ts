@@ -22,7 +22,8 @@ type Channel =
   | "BROWSER_VIEW_MEDIA_PAUSED"
   | "BROWSER_VIEW_NEW_TAB"
   | "BROWSER_VIEW_CLOSE_TAB"
-  | "PLAYER_REMOTE_ENABLED";
+  | "PLAYER_REMOTE_ENABLED"
+  | "ADBLOCK_STATS";
 
 const validChannels: Channel[] = [
   "ERROR",
@@ -43,6 +44,7 @@ const validChannels: Channel[] = [
   "BROWSER_VIEW_NEW_TAB",
   "BROWSER_VIEW_CLOSE_TAB",
   "PLAYER_REMOTE_ENABLED",
+  "ADBLOCK_STATS",
 ];
 
 // Capture audio when new views are loaded
@@ -169,6 +171,12 @@ const api = {
   },
   clearCache: () => {
     return ipcRenderer.invoke("CLEAR_CACHE");
+  },
+  setAdblockEnabled: (enabled: boolean) => {
+    return ipcRenderer.invoke("ADBLOCK_SET_ENABLED", enabled);
+  },
+  getAdblockStats: (): Promise<{ enabled: boolean; count: number }> => {
+    return ipcRenderer.invoke("ADBLOCK_GET_STATS");
   },
   platform: ipcRenderer.sendSync("GET_PLATFORM") as string,
   version: ipcRenderer.sendSync("GET_VERSION") as string,

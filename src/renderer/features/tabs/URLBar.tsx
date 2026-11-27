@@ -1,15 +1,22 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import IconButton from "@mui/material/IconButton";
 import Stack from "@mui/material/Stack";
 import InputBase from "@mui/material/InputBase";
+import Tooltip from "@mui/material/Tooltip";
+import Typography from "@mui/material/Typography";
 
 import ArrowBackRounded from "@mui/icons-material/ArrowBackRounded";
 import ArrowForwardRounded from "@mui/icons-material/ArrowForwardRounded";
 import RefreshRounded from "@mui/icons-material/RefreshRounded";
+import VerifiedUserRounded from "@mui/icons-material/VerifiedUserRounded";
+import ShieldOutlined from "@mui/icons-material/ShieldOutlined";
 
 import { sanitizeUrl } from "@braintree/sanitize-url";
+import { useDispatch, useSelector } from "react-redux";
 
 import { getDropURL } from "../../common/drop";
+import { RootState } from "../../app/store";
+import { setAdblockEnabled } from "../settings/settingsSlice";
 
 type URLBarProps = {
   viewId: number;
@@ -19,6 +26,34 @@ type URLBarProps = {
 };
 
 export function URLBar({ viewId, url, onURLChange, disabled }: URLBarProps) {
+  const dispatch = useDispatch();
+  const adblockEnabled = useSelector(
+    (state: RootState) => state.settings.adblockEnabled,
+  );
+  const [blockedCount, setBlockedCount] = useState(0);
+
+  useEffect(() => {
+    window.kenku.getAdblockStats().then((stats) => {
+      if (stats) {
+        setBlockedCount(stats.count);
+      }
+    });
+
+    window.kenku.on("ADBLOCK_STATS", ([stats]) => {
+      if (stats && typeof stats.count === "number") {
+        setBlockedCount(stats.count);
+      }
+    });
+
+    return () => {
+      window.kenku.removeAllListeners("ADBLOCK_STATS");
+    };
+  }, []);
+
+  function handleToggleAdblock() {
+    dispatch(setAdblockEnabled(!adblockEnabled));
+  }
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const sanitizedUrl = sanitizeUrl(prependHttp(url));
@@ -57,6 +92,10 @@ export function URLBar({ viewId, url, onURLChange, disabled }: URLBarProps) {
     }
   }, [viewId, url]);
 
+  const shieldTooltip = adblockEnabled
+    ? `AdGuard ativo — ${blockedCount} anúncios/trackers bloqueados (clique para desativar)`
+    : "Adblock desativado (clique para ativar)";
+
   return (
     <Stack
       direction="column"
@@ -92,6 +131,40 @@ export function URLBar({ viewId, url, onURLChange, disabled }: URLBarProps) {
             onDrop={handleURLDrop}
           />
         </form>
+        <Tooltip title={shieldTooltip}>
+          <IconButton
+            onClick={handleToggleAdblock}
+            size="small"
+            sx={{
+              gap: 0.5,
+              px: 1,
+              borderRadius: "12px",
+              color: adblockEnabled ? "#4caf50" : "text.disabled",
+              bgcolor: adblockEnabled
+                ? "rgba(76, 175, 80, 0.12)"
+                : "transparent",
+              "&:hover": {
+                bgcolor: adblockEnabled
+                  ? "rgba(76, 175, 80, 0.22)"
+                  : "rgba(255, 255, 255, 0.08)",
+              },
+            }}
+          >
+            {adblockEnabled ? (
+              <VerifiedUserRounded fontSize="small" />
+            ) : (
+              <ShieldOutlined fontSize="small" />
+            )}
+            {adblockEnabled && blockedCount > 0 && (
+              <Typography
+                variant="caption"
+                sx={{ fontWeight: 700, lineHeight: 1 }}
+              >
+                {blockedCount > 999 ? "999+" : blockedCount}
+              </Typography>
+            )}
+          </IconButton>
+        </Tooltip>
         <IconButton onClick={handleReload} disabled={disabled} size="small">
           <RefreshRounded />
         </IconButton>
