@@ -23,7 +23,7 @@ let ytPreloadId: string | null = null;
 let ytPreloadPath: string | null = null;
 
 const YT_PRELOAD_SCRIPT = `
-const { webFrame, ipcRenderer } = require("electron");
+const { webFrame } = require("electron");
 
 if (typeof location !== "undefined" && /(^|\\.)youtube\\.com$/.test(location.hostname)) {
   try {
@@ -32,13 +32,32 @@ if (typeof location !== "undefined" && /(^|\\.)youtube\\.com$/.test(location.hos
         if (window.__kenkuYtAdblockLoaded) return;
         window.__kenkuYtAdblockLoaded = true;
 
-        const AD_KEYS = ["adPlacements", "playerAds", "adSlots", "adBreakHeartbeatParams", "adBreakParams"];
+        try {
+          window.canRunAds = true;
+          window.isAdBlockActive = false;
+        } catch {}
+
+        const AD_KEYS = [
+          "adPlacements",
+          "playerAds",
+          "adSlots",
+          "adBreakHeartbeatParams",
+          "adBreakParams",
+          "enforcementMessageViewModel",
+        ];
         const stripAds = (obj) => {
-          if (!obj || typeof obj !== "object") return obj;
+          if (!obj || typeof obj !== "object") return false;
           let removed = false;
           for (const key of AD_KEYS) {
             if (key in obj) {
               delete obj[key];
+              removed = true;
+            }
+          }
+          if (obj.auxiliaryUi && typeof obj.auxiliaryUi === "object") {
+            const mr = obj.auxiliaryUi.messageRenderers;
+            if (mr && typeof mr === "object" && "enforcementMessageViewModel" in mr) {
+              delete mr.enforcementMessageViewModel;
               removed = true;
             }
           }
@@ -72,7 +91,14 @@ if (typeof location !== "undefined" && /(^|\\.)youtube\\.com$/.test(location.hos
         JSON.parse = function (...args) {
           const parsed = origJsonParse.apply(this, args);
           if (parsed && typeof parsed === "object") {
-            if ("adPlacements" in parsed || "playerAds" in parsed || "adSlots" in parsed || "playerResponse" in parsed) {
+            if (
+              "adPlacements" in parsed ||
+              "playerAds" in parsed ||
+              "adSlots" in parsed ||
+              "playerResponse" in parsed ||
+              "auxiliaryUi" in parsed ||
+              "enforcementMessageViewModel" in parsed
+            ) {
               stripAds(parsed);
             }
           }
@@ -91,7 +117,7 @@ if (typeof location !== "undefined" && /(^|\\.)youtube\\.com$/.test(location.hos
           return data;
         };
 
-        // 4. Inject CSS at document-start to hide feed/sidebar/player ad containers
+        // 4. Inject CSS at document-start to hide feed/sidebar/player ad containers and enforcement popup
         const injectStyle = () => {
           if (document.getElementById("kenku-yt-adblock-css")) return;
           const style = document.createElement("style");
@@ -106,6 +132,8 @@ if (typeof location !== "undefined" && /(^|\\.)youtube\\.com$/.test(location.hos
             ytd-companion-slot-renderer,
             ytd-action-companion-ad-renderer,
             ytd-display-ad-renderer,
+            ytd-enforcement-message-view-model,
+            tp-yt-paper-dialog:has(ytd-enforcement-message-view-model),
             ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ads"],
             ytd-rich-item-renderer:has(ytd-ad-slot-renderer),
             #masthead-ad,
@@ -126,11 +154,32 @@ if (typeof location !== "undefined" && /(^|\\.)youtube\\.com$/.test(location.hos
           document.addEventListener("DOMContentLoaded", injectStyle, { once: true });
         }
 
-        // 5. Fallback auto-skip if a server-side ad ever appears
+        // 5. Fallback auto-skip for ads and auto-dismiss/resume for anti-adblock popup
         setInterval(() => {
           try {
-            const player = document.querySelector(".html5-video-player");
             const video = document.querySelector("video.html5-main-video");
+
+            const enforcement = document.querySelector("ytd-enforcement-message-view-model");
+            if (enforcement) {
+              const dismissBtn = enforcement.querySelector(
+                "#dismiss-button, button[aria-label='Close'], button[aria-label='Fechar']"
+              );
+              if (dismissBtn) {
+                dismissBtn.click();
+              }
+              const dialog = enforcement.closest("tp-yt-paper-dialog");
+              if (dialog) {
+                dialog.remove();
+              } else {
+                enforcement.remove();
+              }
+              document.querySelectorAll("tp-yt-iron-overlay-backdrop").forEach((b) => b.remove());
+              if (video && video.paused) {
+                video.play().catch(() => {});
+              }
+            }
+
+            const player = document.querySelector(".html5-video-player");
             if (player && player.classList.contains("ad-showing") && video) {
               video.muted = true;
               if (Number.isFinite(video.duration) && video.duration > 0) {
