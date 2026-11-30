@@ -5,6 +5,7 @@
 Fork of [Kenku FM](https://github.com/owlbear-rodeo/kenku-fm) (v1.5.5) with a built-in AdGuard/uBlock adblocker, YouTube player ad blocking, and a toggle/counter shield in the URL bar and Settings.
 
 - **Windows build:** [Releases](https://github.com/Goukihh/kenku-fm-Adblock/releases)
+- **Linux builds (AppImage, deb, rpm, zip):** built by CI and attached to [Releases](https://github.com/Goukihh/kenku-fm-Adblock/releases) when an `adblock-<version>` tag matching `package.json` is pushed. Fork builds don't include upstream's background images.
 - **Build from source (Windows/Linux/macOS):** `npm install --legacy-peer-deps && npm run make`
 
 ---

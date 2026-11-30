@@ -1,8 +1,40 @@
 const path = require("path");
 
+// Publish to whichever repo is building (CI sets GITHUB_REPOSITORY), defaulting to this fork.
+const [repoOwner, repoName] = (
+  process.env.GITHUB_REPOSITORY || "Goukihh/kenku-fm-Adblock"
+).split("/");
+if (!repoOwner || !repoName) {
+  throw new Error(
+    `GITHUB_REPOSITORY must be "owner/name", got "${process.env.GITHUB_REPOSITORY}"`
+  );
+}
+// Upstream tags releases v1.2.3; this fork uses adblock-1.2.3.
+const releaseTagPrefix = repoOwner === "owlbear-rodeo" ? "v" : "adblock-";
+
 const config = {
   rebuildConfig: {
     onlyModules: [],
+  },
+  hooks: {
+    // Yarn leaves node_modules/.bin links (e.g. @ghostery/adblocker-electron-preload -> electron)
+    // that dangle once packaged and break the Linux makers. They're never needed at runtime.
+    packageAfterPrune: async (_config, buildPath) => {
+      const fs = require("fs");
+      const removeBinDirs = (dir) => {
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+          if (!entry.isDirectory()) continue;
+          const full = path.join(dir, entry.name);
+          if (entry.name === ".bin" && path.basename(dir) === "node_modules") {
+            fs.rmSync(full, { recursive: true, force: true });
+          } else {
+            removeBinDirs(full);
+          }
+        }
+      };
+      const nodeModules = path.join(buildPath, "node_modules");
+      if (fs.existsSync(nodeModules)) removeBinDirs(nodeModules);
+    },
   },
   packagerConfig: {
     executableName: "kenku-fm",
@@ -33,6 +65,19 @@ const config = {
       platforms: ["linux", "darwin"],
     },
     {
+      name: "@reforged/maker-appimage",
+      platforms: ["linux"],
+      config: {
+        options: {
+          name: "kenku-fm",
+          productName: "Kenku FM",
+          genericName: "Audio Sharing",
+          categories: ["AudioVideo", "Audio"],
+          icon: path.join(__dirname, "src", "assets", "icons", "256x256.png"),
+        },
+      },
+    },
+    {
       name: "@electron-forge/maker-rpm",
       config: {
         name: "kenku_fm",
@@ -47,9 +92,10 @@ const config = {
       name: "@electron-forge/publisher-github",
       config: {
         repository: {
-          owner: "owlbear-rodeo",
-          name: "kenku-fm",
+          owner: repoOwner,
+          name: repoName,
         },
+        tagPrefix: releaseTagPrefix,
         prerelease: false,
         draft: false,
       },

@@ -2,15 +2,17 @@ name: Publish Kenku FM - Mac, Win, Linux x64
 on:
   push:
     tags:
-      - "v*.*.*"
+      - "v*.*.*" # upstream
+      - "adblock-*" # this fork
+  workflow_dispatch:
+
+permissions:
+  contents: write # publisher-github creates the release
 
 jobs:
   linux-release:
-    runs-on: ${{ matrix.os }}
-
-    strategy:
-      matrix:
-        os: [warp-ubuntu-2204-x64-4x]
+    # Upstream uses paid WarpBuild runners; forks fall back to GitHub's free runner.
+    runs-on: ${{ github.repository == 'owlbear-rodeo/kenku-fm' && 'warp-ubuntu-2204-x64-4x' || 'ubuntu-22.04' }}
 
     steps:
       - name: Checkout
@@ -20,9 +22,22 @@ jobs:
         with:
           node-version: "22.x"
           cache: "yarn"
+      # publisher-github names the release from package.json, so the pushed tag must match it.
+      - name: Check Tag Matches Version
+        if: ${{ github.event_name == 'push' }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          case "$GITHUB_REF_NAME" in
+            "v$VERSION"|"adblock-$VERSION") ;;
+            *) echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $VERSION"; exit 1 ;;
+          esac
+      - name: Install Packaging Tools
+        run: sudo apt-get update && sudo apt-get install -y rpm fakeroot dpkg squashfs-tools
       - name: Install Dependencies
         run: yarn install --non-interactive --frozen-lockfile
+      # Background images live in a private upstream repo; without them the app uses a blank background.
       - name: Get Images
+        if: ${{ github.repository == 'owlbear-rodeo/kenku-fm' }}
         uses: actions/checkout@v4
         with:
           repository: owlbear-rodeo/kenku-fm-assets
@@ -31,15 +46,28 @@ jobs:
             backgrounds
           path: kenku-fm-assets
       - name: Move Images to Directory
+        if: ${{ github.repository == 'owlbear-rodeo/kenku-fm' }}
         run: |
           mv ./kenku-fm-assets/backgrounds/*.jpg ./src/player/backgrounds
           rm -rf ./kenku-fm-assets
       - name: Publish App
+        if: ${{ github.event_name == 'push' }}
         run: yarn run publish
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Make App (manual run)
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        run: yarn run make
+      - name: Upload Artifacts (manual run)
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: kenku-fm-linux-x64
+          path: out/make/**/*
 
   mac-release:
+    # Requires upstream's code-signing secrets, so only runs in owlbear-rodeo/kenku-fm.
+    if: ${{ github.repository == 'owlbear-rodeo/kenku-fm' && github.event_name == 'push' }}
     runs-on: ${{ matrix.os.runner }}
 
     strategy:
@@ -150,6 +178,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   win-release:
+    # Requires upstream's code-signing secrets, so only runs in owlbear-rodeo/kenku-fm.
+    if: ${{ github.repository == 'owlbear-rodeo/kenku-fm' && github.event_name == 'push' }}
     runs-on: ${{ matrix.os.runner }}
 
     strategy:
